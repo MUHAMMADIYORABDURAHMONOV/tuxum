@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tuqum Terish O'yini</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Custom arcade typography and smooth tactile styling */
+    :root {
+      --bg-sky-top: #7dd3fc;
+      --bg-sky-mid: #bae6fd;
+      --bg-meadow: #86efac;
+      --accent-gold: #f59e0b;
+      --accent-basket: #92400e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 52%, #fef08a 82%, #86efac 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .font-arcade {
+      font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Tactile 3D-like arcade buttons */
+    .arcade-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), 0 10px 20px rgba(0, 0, 0, 0.14);
+    }
+
+    .arcade-btn:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.24), 0 12px 22px rgba(0, 0, 0, 0.16);
+    }
+
+    .arcade-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22), 0 3px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Glassmorphic HUD pills */
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    /* Game canvas wrapper */
+    #game-stage-wrapper {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 960px;
+      min-height: 260px;
+      padding: 0 12px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 24px;
+      border: 4px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18), inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Overlay card animation */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.9) translateY(12px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-pop {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Screen shake on damage */
+    @keyframes screenShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-7px, 3px, 0); }
+      40% { transform: translate3d(7px, -3px, 0); }
+      60% { transform: translate3d(-5px, -2px, 0); }
+      80% { transform: translate3d(5px, 2px, 0); }
+    }
+
+    .shake-effect {
+      animation: screenShake 0.34s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top HUD Bar -->
+  <header class="w-full max-w-5xl px-3 sm:px-5 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <!-- Game Title Badge -->
+    <div class="hud-pill rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <span class="text-2xl leading-none" aria-hidden="true">🧺</span>
+      <div>
+        <h1 class="font-arcade text-lg sm:text-xl font-bold text-amber-950 tracking-tight leading-none">
+          Tuqum Terish O'yini
+        </h1>
+        <p class="text-[11px] font-semibold text-amber-800/80 hidden sm:block mt-0.5">
+          Tuxumlarni tuting, bombalardan qoching!
+        </p>
+      </div>
+    </div>
+
+    <!-- Stats: Score, High Score, Lives -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <div class="hud-pill rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1.5">
+        <span class="text-xs sm:text-sm font-bold text-slate-600">Ball:</span>
+        <span id="hud-score" class="font-arcade text-lg sm:text-xl font-bold text-amber-600 tabular-nums">0</span>
+      </div>
+
+      <div class="hud-pill rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1.5">
+        <span class="text-xs sm:text-sm font-bold text-slate-600">Rekord:</span>
+        <span id="hud-highscore" class="font-arcade text-lg sm:text-xl font-bold text-emerald-600 tabular-nums">0</span>
+      </div>
+
+      <div class="hud-pill rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-1.5">
+        <span class="text-xs sm:text-sm font-bold text-slate-600">Jonlar:</span>
+        <div id="hud-lives" class="flex items-center gap-0.5 text-base sm:text-lg leading-none" aria-label="Jonlar">
+          <span>❤️</span><span>❤️</span><span>❤️</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Game Canvas Stage -->
+  <main id="game-stage-wrapper" class="z-10">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-overlay" class="absolute inset-3 rounded-3xl bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+      <div class="modal-pop bg-white/95 rounded-3xl max-w-md w-full p-6 sm:p-7 text-center shadow-2xl border-4 border-amber-200">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 text-4xl mb-3 shadow-inner">
+          🥚
+        </div>
+        <h2 class="font-arcade text-2xl sm:text-3xl font-bold text-amber-950">
+          Tuqum Terish O'yini
+        </h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          Savatchani chapga yoki o'ngga harakatlantirib, tushayotgan tuxumlarni tutib oling!
+        </p>
+
+        <!-- Legend of items -->
+        <div class="mt-4 bg-amber-50/90 border border-amber-200/80 rounded-2xl p-3 text-left space-y-2 text-xs sm:text-sm">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 font-semibold text-slate-700">
+              <span class="text-lg">🥚</span> Oddiy tuxum
+            </span>
+            <span class="font-bold text-emerald-600 bg-emerald-100 px-2.5 py-0.5 rounded-full">+1 Ball</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 font-semibold text-slate-700">
+              <span class="text-lg">✨</span> Oltin tuxum
+            </span>
+            <span class="font-bold text-amber-700 bg-amber-200/80 px-2.5 py-0.5 rounded-full">+5 Ball</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 font-semibold text-slate-700">
+              <span class="text-lg">🤢</span> Aynigan tuxum
+            </span>
+            <span class="font-bold text-rose-600 bg-rose-100 px-2.5 py-0.5 rounded-full">-1 Jon</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 font-semibold text-slate-700">
+              <span class="text-lg">💣</span> Bomba
+            </span>
+            <span class="font-bold text-red-700 bg-red-200/80 px-2.5 py-0.5 rounded-full">O'yin tugaydi!</span>
+          </div>
+        </div>
+
+        <p class="text-[11px] sm:text-xs text-slate-500 mt-3 font-medium">
+          Boshqaruv: <span class="font-bold text-slate-700">← / →</span> yoki <span class="font-bold text-slate-700">A / D</span>, sichqoncha yoki barmoq bilan surish
+        </p>
+
+        <button id="btn-start" type="button" class="arcade-btn mt-5 w-full py-3.5 px-6 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 font-arcade text-xl font-bold tracking-wide cursor-pointer">
+          Boshlash
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="hidden absolute inset-3 rounded-3xl bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+      <div class="modal-pop bg-white/95 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border-4 border-sky-200">
+        <div class="text-4xl mb-2">⏸️</div>
+        <h2 class="font-arcade text-2xl font-bold text-slate-800">O'yin to'xtatildi</h2>
+        <p class="text-sm text-slate-500 mt-1">Davom etish uchun tugmani bosing</p>
+        <div class="mt-5 flex flex-col gap-2.5">
+          <button id="btn-resume" type="button" class="arcade-btn w-full py-3 px-5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-500 text-emerald-950 font-arcade text-lg font-bold cursor-pointer">
+            Davom etish
+          </button>
+          <button id="btn-restart-pause" type="button" class="arcade-btn w-full py-2.5 px-5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 font-arcade text-base font-bold cursor-pointer">
+            Qayta o'ynash
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameover-overlay" class="hidden absolute inset-3 rounded-3xl bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+      <div class="modal-pop bg-white/95 rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl border-4 border-rose-200">
+        <div id="gameover-icon" class="text-5xl mb-2">💥</div>
+        <h2 class="font-arcade text-2xl sm:text-3xl font-bold text-rose-600">O'yin tugadi!</h2>
+        <p id="gameover-reason" class="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+          Jonlaringiz tugadi!
+        </p>
+
+        <div id="new-record-badge" class="hidden mt-3 inline-flex items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold px-3 py-1 rounded-full">
+          <span>🏆</span> YANGI REKORD!
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
+          <div>
+            <div class="text-xs font-bold text-slate-400 uppercase">Ball</div>
+            <div id="final-score" class="font-arcade text-2xl font-bold text-amber-600 mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-slate-400 uppercase">Rekord</div>
+            <div id="final-highscore" class="font-arcade text-2xl font-bold text-emerald-600 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <button id="btn-play-again" type="button" class="arcade-btn mt-5 w-full py-3.5 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-500 text-emerald-950 font-arcade text-xl font-bold cursor-pointer">
+          Qayta o'ynash
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Control & Utility Bar -->
+  <footer class="w-full max-w-5xl px-3 sm:px-5 pt-2 pb-3 flex items-center justify-between gap-2 z-20">
+    <!-- Mobile / Touch Left-Right Quick Controls -->
+    <div class="flex items-center gap-2 sm:hidden">
+      <button id="btn-left-mobile" type="button" aria-label="Chapga" class="arcade-btn w-12 h-11 rounded-2xl bg-white/90 text-amber-950 font-bold text-xl flex items-center justify-center border-2 border-white">
+        ←
+      </button>
+      <button id="btn-right-mobile" type="button" aria-label="O'ngga" class="arcade-btn w-12 h-11 rounded-2xl bg-white/90 text-amber-950 font-bold text-xl flex items-center justify-center border-2 border-white">
+        →
+      </button>
+    </div>
+
+    <div class="hidden sm:flex items-center gap-2 text-xs font-bold text-amber-950/80 bg-white/60 px-3.5 py-2 rounded-2xl border border-white/70">
+      <span>💡 Maslahat:</span>
+      <span>Oltin tuxum (+5), aynigan tuxum (-1 jon), bomba esa o'yinni darhol tugatadi!</span>
+    </div>
+
+    <!-- Action Buttons: Pause & Sound Toggle -->
+    <div class="flex items-center gap-2 ml-auto sm:ml-0">
+      <button id="btn-pause" type="button" disabled class="arcade-btn rounded-2xl px-3.5 py-2.5 bg-white/90 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 border-white cursor-pointer">
+        <span id="pause-icon">⏸️</span>
+        <span id="pause-label">To'xtatish</span>
+      </button>
+
+      <button id="btn-sound" type="button" aria-label="Ovozni yoqish yoki o'chirish" class="arcade-btn rounded-2xl px-3.5 py-2.5 bg-white/90 text-slate-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 border-white cursor-pointer">
+        <span id="sound-icon">🔊</span>
+        <span id="sound-label" class="hidden sm:inline">Ovoz</span>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Tuqum Terish O'yini (Egg Catching Arcade Game)
+     * Self-contained single-file implementation with:
+     * - Responsive HTML5 Canvas with DPR scaling
+     * - Keyboard (ArrowLeft/ArrowRight, A/D, P/Escape), Mouse drag, Touch drag & mobile buttons
+     * - Normal egg (+1), Golden egg (+5), Rotten egg (-1 life), Bomb (Instant Game Over)
+     * - LocalStorage high score persistence
+     * - Web Audio API synthesized sound effects with mute toggle
+     * - Start screen, Pause overlay, and Game Over modal in Uzbek
+     */
+
+    // =========================================================================
+    // 1. WEB AUDIO API SOUND ENGINE (No external audio files required)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        try {
+          const savedMute = localStorage.getItem('tuqum_terish_muted');
+          if (savedMute === 'true') {
+            this.muted = true;
+          }
+        } catch (err) {
+          // Ignore storage restrictions
+        }
+      }
+
+      ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      setMuted(muteState) {
+        this.muted = muteState;
+        try {
+          localStorage.setItem('tuqum_terish_muted', String(this.muted));
+        } catch (err) {
+          // Ignore storage restrictions
+        }
+        if (!this.muted) {
+          this.ensureContext();
+        }
+      }
+
+      playCatchNormal() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.09);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      playCatchGolden() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [659.25, 880, 1174.66]; // E5, A5, D6 cheerful arpeggio
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + idx * 0.055;
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.2, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.17);
+        });
+      }
+
+      playRottenHit() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.24);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      playBombExplosion() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Low boom oscillator
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.45);
+        oscGain.gain.setValueAtTime(0.28, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+        osc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+
+        // Filtered noise burst for crunch/explosion feel
+        const bufferSize = Math.floor(ctx.sampleRate * 0.35);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.12));
+        }
+
+        const whiteNoise = ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.22, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        whiteNoise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        whiteNoise.start(now);
+      }
+
+      playGameOver() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [392.0, 349.23, 311.13, 261.63]; // G4, F4, Eb4, C4
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + 0.12 + i * 0.11;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.16, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.19);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 2. DOM REFERENCES & GAME STATE
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrapper = document.getElementById('game-stage-wrapper');
+
+    const hudScoreEl = document.getElementById('hud-score');
+    const hudHighScoreEl = document.getElementById('hud-highscore');
+    const hudLivesEl = document.getElementById('hud-lives');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+
+    const gameoverReasonEl = document.getElementById('gameover-reason');
+    const gameoverIconEl = document.getElementById('gameover-icon');
+    const newRecordBadge = document.getElementById('new-record-badge');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalHighScoreEl = document.getElementById('final-highscore');
+
+    const btnStart = document.getElementById('btn-start');
+    const btnResume = document.getElementById('btn-resume');
+    const btnRestartPause = document.getElementById('btn-restart-pause');
+    const btnPlayAgain = document.getElementById('btn-play-again');
+    const btnPause = document.getElementById('btn-pause');
+    const pauseIcon = document.getElementById('pause-icon');
+    const pauseLabel = document.getElementById('pause-label');
+    const btnSound = document.getElementById('btn-sound');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundLabel = document.getElementById('sound-label');
+    const btnLeftMobile = document.getElementById('btn-left-mobile');
+    const btnRightMobile = document.getElementById('btn-right-mobile');
+
+    const sound = new SoundEngine();
+
+    const STORAGE_KEY = 'tuqum_terish_highscore_v1';
+    const MAX_LIVES = 3;
+
+    function loadHighScore() {
+      try {
+        const val = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (err) {
+        return 0;
+      }
+    }
+
+    function saveHighScore(val) {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(val));
+      } catch (err) {
+        // Ignore storage errors
+      }
+    }
+
+    const state = {
+      mode: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+      score: 0,
+      highScore: loadHighScore(),
+      lives: MAX_LIVES,
+      isNewRecord: false,
+      width: 800,
+      height: 500,
+      dpr: 1,
+      elapsedTime: 0,
+      spawnTimer: 0,
+      items: [],
+      particles: [],
+      floatingTexts: [],
+      clouds: [],
+      basket: {
+        x: 400,
+        y: 430,
+        width: 112,
+        height: 56,
+        vx: 0,
+        speed: 620,
+        bounceScale: 1
+      },
+      keys: {
+        left: false,
+        right: false
+      },
+      pointerActive: false,
+      pointerOffsetX: 0,
+      lastFrameTime: 0
+    };
+
+    // =========================================================================
+    // 3. RESPONSIVE CANVAS & DECORATIVE CLOUDS
+    // =========================================================================
+    function initClouds() {
+      state.clouds = [
+        { x: 0.12, y: 0.14, scale: 0.9, speed: 0.012 },
+        { x: 0.48, y: 0.09, scale: 1.15, speed: 0.008 },
+        { x: 0.82, y: 0.18, scale: 0.8, speed: 0.015 }
+      ];
+    }
+
+    function resizeCanvas() {
+      const rect = stageWrapper.getBoundingClientRect();
+      const cssWidth = Math.max(280, rect.width - 24); // Account for horizontal padding
+      const cssHeight = Math.max(240, rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+      state.width = cssWidth;
+      state.height = cssHeight;
+      state.dpr = dpr;
+
+      canvas.width = Math.round(cssWidth * dpr);
+      canvas.height = Math.round(cssHeight * dpr);
+
+      // Adapt basket proportions smoothly to screen size
+      state.basket.width = Math.max(84, Math.min(132, cssWidth * 0.15));
+      state.basket.height = Math.max(44, Math.min(64, state.basket.width * 0.48));
+      state.basket.speed = Math.max(440, Math.min(820, cssWidth * 0.85));
+      state.basket.y = cssHeight - Math.max(28, cssHeight * 0.065) - state.basket.height * 0.45;
+
+      // Clamp basket X inside boundaries
+      const halfW = state.basket.width / 2 + 8;
+      state.basket.x = Math.max(halfW, Math.min(cssWidth - halfW, state.basket.x || cssWidth / 2));
+
+      // Keep falling items inside horizontal bounds if resized
+      state.items.forEach((item) => {
+        item.x = Math.max(24, Math.min(cssWidth - 24, item.x));
+      });
+    }
+
+    // =========================================================================
+    // 4. UI SYNCHRONIZATION
+    // =========================================================================
+    function updateHUD() {
+      hudScoreEl.textContent = String(state.score);
+      hudHighScoreEl.textContent = String(state.highScore);
+
+      let heartsHtml = '';
+      for (let i = 0; i < MAX_LIVES; i++) {
+        if (i < state.lives) {
+          heartsHtml += '<span class="transition-transform duration-200 scale-100">❤️</span>';
+        } else {
+          heartsHtml += '<span class="opacity-30 grayscale scale-90">🖤</span>';
+        }
+      }
+      hudLivesEl.innerHTML = heartsHtml;
+    }
+
+    function updateSoundButton() {
+      if (sound.muted) {
+        soundIcon.textContent = '🔇';
+        soundLabel.textContent = 'Ovoz o\'chiq';
+      } else {
+        soundIcon.textContent = '🔊';
+        soundLabel.textContent = 'Ovoz';
+      }
+    }
+
+    function updatePauseButton() {
+      const canPause = state.mode === 'playing' || state.mode === 'paused';
+      btnPause.disabled = !canPause;
+      if (state.mode === 'paused') {
+        pauseIcon.textContent = '▶️';
+        pauseLabel.textContent = 'Davom etish';
+      } else {
+        pauseIcon.textContent = '⏸️';
+        pauseLabel.textContent = "To'xtatish";
+      }
+    }
+
+    function triggerShake() {
+      stageWrapper.classList.remove('shake-effect');
+      void stageWrapper.offsetWidth; // Reflow restart
+      stageWrapper.classList.add('shake-effect');
+    }
+
+    // =========================================================================
+    // 5. GAME LIFECYCLE (Start, Pause, Resume, Game Over)
+    // =========================================================================
+    function startNewGame() {
+      sound.ensureContext();
+      state.mode = 'playing';
+      state.score = 0;
+      state.lives = MAX_LIVES;
+      state.isNewRecord = false;
+      state.elapsedTime = 0;
+      state.spawnTimer = 0.25;
+      state.items = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      state.basket.x = state.width / 2;
+      state.basket.vx = 0;
+      state.basket.bounceScale = 1;
+      state.lastFrameTime = performance.now();
+
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+
+      updateHUD();
+      updatePauseButton();
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      state.keys.left = false;
+      state.keys.right = false;
+      state.pointerActive = false;
+      pauseOverlay.classList.remove('hidden');
+      updatePauseButton();
+    }
+
+    function resumeGame() {
+      if (state.mode !== 'paused') return;
+      state.mode = 'playing';
+      state.lastFrameTime = performance.now();
+      pauseOverlay.classList.add('hidden');
+      updatePauseButton();
+    }
+
+    function togglePause() {
+      if (state.mode === 'playing') {
+        pauseGame();
+      } else if (state.mode === 'paused') {
+        resumeGame();
+      }
+    }
+
+    function endGame(reasonType) {
+      if (state.mode === 'gameover') return;
+      state.mode = 'gameover';
+      state.keys.left = false;
+      state.keys.right = false;
+      state.pointerActive = false;
+
+      if (state.score > state.highScore) {
+        state.highScore = state.score;
+        state.isNewRecord = true;
+        saveHighScore(state.highScore);
+      }
+
+      updateHUD();
+      updatePauseButton();
+
+      finalScoreEl.textContent = String(state.score);
+      finalHighScoreEl.textContent = String(state.highScore);
+
+      if (state.isNewRecord && state.score > 0) {
+        newRecordBadge.classList.remove('hidden');
+      } else {
+        newRecordBadge.classList.add('hidden');
+      }
+
+      if (reasonType === 'bomb') {
+        gameoverIconEl.textContent = '💣';
+        gameoverReasonEl.textContent = "Siz bombani tutib oldingiz! O'yin darhol tugadi.";
+      } else {
+        gameoverIconEl.textContent = '🥚';
+        gameoverReasonEl.textContent = "Barcha jonlaringiz tugadi!";
+      }
+
+      gameoverOverlay.classList.remove('hidden');
+      sound.playGameOver();
+    }
+
+    // =========================================================================
+    // 6. SPAWNING EGGS & BOMBS + PARTICLE EFFECTS
+    // =========================================================================
+    function chooseItemType() {
+      // Gradually introduce slightly more bombs/rotten eggs as score increases
+      const difficultyBoost = Math.min(0.09, state.score * 0.0018);
+      const roll = Math.random();
+
+      // Probabilities:
+      // Normal egg: ~64% -> ~55%
+      // Golden egg: ~15%
+      // Rotten egg: ~12% -> ~16%
+      // Bomb: ~9% -> ~14%
+      const bombChance = 0.09 + difficultyBoost * 0.55;
+      const rottenChance = 0.12 + difficultyBoost * 0.45;
+      const goldenChance = 0.15;
+
+      if (roll < bombChance) return 'bomb';
+      if (roll < bombChance + rottenChance) return 'rotten';
+      if (roll < bombChance + rottenChance + goldenChance) return 'golden';
+      return 'normal';
+    }
+
+    function spawnFallingItem() {
+      const type = chooseItemType();
+      const baseScale = Math.max(0.82, Math.min(1.18, state.width / 760));
+      const radiusX = (type === 'bomb' ? 20 : 18) * baseScale;
+      const radiusY = (type === 'bomb' ? 20 : 23) * baseScale;
+      const margin = radiusX + 18;
+      const x = margin + Math.random() * Math.max(40, state.width - margin * 2);
+
+      // Speed scales smoothly with elapsed time and score
+      const speedMultiplier = 1 + Math.min(0.95, state.elapsedTime * 0.014 + state.score * 0.008);
+      let baseSpeed = 165 + Math.random() * 95;
+      if (type === 'golden') {
+        baseSpeed = 225 + Math.random() * 105; // Faster, exciting golden eggs
+      } else if (type === 'bomb') {
+        baseSpeed = 175 + Math.random() * 85;
+      }
+
+      state.items.push({
+        type,
+        x,
+        y: -radiusY - 12,
+        rx: radiusX,
+        ry: radiusY,
+        vy: baseSpeed * speedMultiplier,
+        rotation: (Math.random() - 0.5) * 0.35,
+        vr: (Math.random() - 0.5) * 2.4,
+        wobblePhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnParticles(x, y, colors, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 70 + Math.random() * 190;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 50,
+          size: 3.5 + Math.random() * 4.5,
+          color: colors[i % colors.length],
+          alpha: 1,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      state.floatingTexts.push({
+        x,
+        y,
+        vy: -68,
+        text,
+        color,
+        alpha: 1,
+        life: 0.85
+      });
+    }
+
+    // =========================================================================
+    // 7. UPDATE LOOP & COLLISION DETECTION
+    // =========================================================================
+    function updateBasket(dt) {
+      const b = state.basket;
+      const minX = b.width / 2 + 8;
+      const maxX = state.width - b.width / 2 - 8;
+
+      if (state.pointerActive) {
+        // Smooth tracking toward pointer position
+        const targetX = Math.max(minX, Math.min(maxX, b.targetPointerX - state.pointerOffsetX));
+        const dx = targetX - b.x;
+        b.vx = dx * 18;
+        b.x += dx * Math.min(1, dt * 22);
+      } else {
+        let dir = 0;
+        if (state.keys.left) dir -= 1;
+        if (state.keys.right) dir += 1;
+
+        if (dir !== 0) {
+          b.vx = dir * b.speed;
+          b.x += b.vx * dt;
+        } else {
+          b.vx *= Math.pow(0.001, dt);
+        }
+      }
+
+      if (b.x < minX) {
+        b.x = minX;
+        b.vx = 0;
+      } else if (b.x > maxX) {
+        b.x = maxX;
+        b.vx = 0;
+      }
+
+      // Recover basket squash/stretch bounce smoothly
+      b.bounceScale += (1 - b.bounceScale) * Math.min(1, dt * 14);
+    }
+
+    function checkBasketCollision(item) {
+      const b = state.basket;
+      const basketTop = b.y - b.height * 0.35;
+      const basketBottom = b.y + b.height * 0.45;
+      const basketHalfW = b.width * 0.48;
+
+      const horizontalOverlap = Math.abs(item.x - b.x) < basketHalfW + item.rx * 0.65;
+      const verticalOverlap = (item.y + item.ry * 0.6) >= basketTop && (item.y - item.ry * 0.4) <= basketBottom;
+
+      return horizontalOverlap && verticalOverlap && item.vy > 0;
+    }
+
+    function handleItemCaught(item) {
+      const b = state.basket;
+
+      if (item.type === 'normal') {
+        state.score += 1;
+        b.bounceScale = 1.14;
+        sound.playCatchNormal();
+        spawnParticles(item.x, b.y - 10, ['#fef9c3', '#fde047', '#ffffff'], 10);
+        spawnFloatingText(item.x, b.y - 26, '+1', '#15803d');
+        updateHUD();
+      } else if (item.type === 'golden') {
+        state.score += 5;
+        b.bounceScale = 1.22;
+        sound.playCatchGolden();
+        spawnParticles(item.x, b.y - 12, ['#fef08a', '#f59e0b', '#fffbeb'], 18);
+        spawnFloatingText(item.x, b.y - 30, '+5 ✨', '#b45309');
+        updateHUD();
+      } else if (item.type === 'rotten') {
+        state.lives = Math.max(0, state.lives - 1);
+        b.bounceScale = 0.88;
+        sound.playRottenHit();
+        triggerShake();
+        spawnParticles(item.x, b.y - 10, ['#84cc16', '#4d7c0f', '#a3e635'], 14);
+        spawnFloatingText(item.x, b.y - 28, '-1 Jon', '#dc2626');
+        updateHUD();
+
+        if (state.lives <= 0) {
+          endGame('lives');
+        }
+      } else if (item.type === 'bomb') {
+        sound.playBombExplosion();
+        triggerShake();
+        spawnParticles(item.x, item.y, ['#ef4444', '#f97316', '#facc15', '#1e293b'], 28);
+        spawnFloatingText(item.x, item.y - 20, 'BUM! 💥', '#b91c1c');
+        endGame('bomb');
+      }
+    }
+
+    function updateGame(dt) {
+      state.elapsedTime += dt;
+      updateBasket(dt);
+
+      // Spawn timer decreases slightly as time progresses
+      const minInterval = 0.42;
+      const baseInterval = Math.max(minInterval, 1.05 - state.elapsedTime * 0.0085);
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnFallingItem();
+        state.spawnTimer = baseInterval * (0.72 + Math.random() * 0.55);
+      }
+
+      // Update falling items
+      for (let i = state.items.length - 1; i >= 0; i--) {
+        const item = state.items[i];
+        item.y += item.vy * dt;
+        item.wobblePhase += dt * 4;
+        item.x += Math.sin(item.wobblePhase) * 14 * dt;
+        item.rotation += item.vr * dt;
+
+        // Keep within horizontal canvas edges
+        const edgePad = item.rx + 6;
+        if (item.x < edgePad) item.x = edgePad;
+        if (item.x > state.width - edgePad) item.x = state.width - edgePad;
+
+        if (checkBasketCollision(item)) {
+          state.items.splice(i, 1);
+          handleItemCaught(item);
+          if (state.mode !== 'playing') return;
+          continue;
+        }
+
+        // Remove if fallen past bottom of canvas
+        if (item.y - item.ry > state.height + 24) {
+          state.items.splice(i, 1);
+          // Subtle puff on ground impact
+          if (item.type === 'bomb') {
+            spawnParticles(item.x, state.height - 14, ['#64748b', '#94a3b8'], 6);
+          }
+        }
+      }
+
+      updateEffects(dt);
+    }
+
+    function updateEffects(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        p.vy += 420 * dt; // Gravity
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha = Math.max(0, p.life / 0.65);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.life -= dt;
+        if (ft.life <= 0) {
+          state.floatingTexts.splice(i, 1);
+          continue;
+        }
+        ft.y += ft.vy * dt;
+        ft.alpha = Math.min(1, ft.life * 1.4);
+      }
+    }
+
+    // =========================================================================
+    // 8. CANVAS RENDERING (Background, Eggs, Bombs, Basket, Effects)
+    // =========================================================================
+    function drawBackground() {
+      const w = state.width;
+      const h = state.height;
+
+      // Sky & warm horizon gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, '#38bdf8');
+      skyGrad.addColorStop(0.55, '#e0f2fe');
+      skyGrad.addColorStop(0.84, '#fef9c3');
+      skyGrad.addColorStop(1, '#86efac');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft sun glow in top-right
+      const sunX = w * 0.86;
+      const sunY = h * 0.16;
+      const sunRadius = Math.max(26, Math.min(48, w * 0.05));
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, sunRadius * 2.6);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      sunGlow.addColorStop(0.45, 'rgba(253, 224, 71, 0.35)');
+      sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunRadius * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drifting clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      state.clouds.forEach((c) => {
+        c.x += c.speed * (1 / 60);
+        if (c.x > 1.15) c.x = -0.15;
+        const cx = c.x * w;
+        const cy = c.y * h;
+        const r = Math.max(16, Math.min(28, w * 0.028)) * c.scale;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.arc(cx + r * 0.85, cy + r * 0.12, r * 0.78, 0, Math.PI * 2);
+        ctx.arc(cx - r * 0.85, cy + r * 0.15, r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Rolling meadow strip at the bottom
+      const meadowHeight = Math.max(26, h * 0.075);
+      const meadowGrad = ctx.createLinearGradient(0, h - meadowHeight, 0, h);
+      meadowGrad.addColorStop(0, '#4ade80');
+      meadowGrad.addColorStop(1, '#16a34a');
+      ctx.fillStyle = meadowGrad;
+      ctx.fillRect(0, h - meadowHeight, w, meadowHeight);
+
+      // Top highlight line on grass
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(0, h - meadowHeight, w, 3);
+    }
+
+    function drawEggShape(rx, ry) {
+      ctx.beginPath();
+      // Classic egg silhouette: slightly narrower top, rounder bottom
+      ctx.moveTo(0, -ry);
+      ctx.bezierCurveTo(rx * 1.18, -ry * 0.45, rx * 1.15, ry * 0.88, 0, ry);
+      ctx.bezierCurveTo(-rx * 1.15, ry * 0.88, -rx * 1.18, -ry * 0.45, 0, -ry);
+      ctx.closePath();
+    }
+
+    function drawItem(item) {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.rotate(item.rotation);
+
+      if (item.type === 'normal') {
+        drawEggShape(item.rx, item.ry);
+        const grad = ctx.createRadialGradient(-item.rx * 0.3, -item.ry * 0.35, 2, 0, 0, item.ry * 1.1);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.65, '#fef9c3');
+        grad.addColorStop(1, '#fde68a');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#d97706';
+        ctx.stroke();
+
+        // Gloss highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.beginPath();
+        ctx.ellipse(-item.rx * 0.35, -item.ry * 0.3, item.rx * 0.18, item.ry * 0.32, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (item.type === 'golden') {
+        // Golden aura
+        const aura = ctx.createRadialGradient(0, 0, item.rx * 0.3, 0, 0, item.ry * 1.65);
+        aura.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+        aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, item.ry * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawEggShape(item.rx * 1.05, item.ry * 1.05);
+        const goldGrad = ctx.createLinearGradient(-item.rx, -item.ry, item.rx, item.ry);
+        goldGrad.addColorStop(0, '#fef08a');
+        goldGrad.addColorStop(0.45, '#f59e0b');
+        goldGrad.addColorStop(1, '#b45309');
+        ctx.fillStyle = goldGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#78350f';
+        ctx.stroke();
+
+        // Sparkle star mark
+        ctx.fillStyle = '#fffbeb';
+        ctx.font = `bold ${Math.round(item.rx * 0.9)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', 0, item.ry * 0.12);
+      } else if (item.type === 'rotten') {
+        drawEggShape(item.rx, item.ry);
+        const rotGrad = ctx.createRadialGradient(-item.rx * 0.2, -item.ry * 0.2, 2, 0, 0, item.ry * 1.1);
+        rotGrad.addColorStop(0, '#bef264');
+        rotGrad.addColorStop(0.6, '#65a30d');
+        rotGrad.addColorStop(1, '#3f6212');
+        ctx.fillStyle = rotGrad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#365314';
+        ctx.stroke();
+
+        // Spots & wavy stench lines
+        ctx.fillStyle = '#365314';
+        ctx.beginPath();
+        ctx.arc(-item.rx * 0.25, item.ry * 0.1, item.rx * 0.16, 0, Math.PI * 2);
+        ctx.arc(item.rx * 0.28, -item.ry * 0.12, item.rx * 0.13, 0, Math.PI * 2);
+        ctx.arc(item.rx * 0.12, item.ry * 0.42, item.rx * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(77, 124, 15, 0.8)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-item.rx * 0.3, -item.ry - 4);
+        ctx.quadraticCurveTo(-item.rx * 0.5, -item.ry - 9, -item.rx * 0.2, -item.ry - 14);
+        ctx.stroke();
+      } else if (item.type === 'bomb') {
+        // Fuse
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -item.rx * 0.85);
+        ctx.quadraticCurveTo(item.rx * 0.45, -item.rx * 1.35, item.rx * 0.75, -item.rx * 1.05);
+        ctx.stroke();
+
+        // Spark at fuse tip
+        const sparkPulse = 0.75 + Math.sin(state.elapsedTime * 22) * 0.25;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(item.rx * 0.75, -item.rx * 1.05, 6 * sparkPulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(item.rx * 0.75, -item.rx * 1.05, 3 * sparkPulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bomb body
+        const bombGrad = ctx.createRadialGradient(-item.rx * 0.3, -item.rx * 0.3, 2, 0, 0, item.rx);
+        bombGrad.addColorStop(0, '#475569');
+        bombGrad.addColorStop(0.55, '#1e293b');
+        bombGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = bombGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, item.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#020617';
+        ctx.stroke();
+
+        // Warning skull/X badge on bomb
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        const s = item.rx * 0.32;
+        ctx.beginPath();
+        ctx.moveTo(-s, -s);
+        ctx.lineTo(s, s);
+        ctx.moveTo(s, -s);
+        ctx.lineTo(-s, s);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawBasket() {
+      const b = state.basket;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      const scaleX = b.bounceScale;
+      const scaleY = 2 - b.bounceScale;
+      ctx.scale(scaleX, scaleY);
+
+      const hw = b.width / 2;
+      const hh = b.height / 2;
+
+      // Ground shadow under basket
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, hh + 10, hw * 0.85, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Back rim interior
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.ellipse(0, -hh * 0.55, hw * 0.96, hh * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Woven basket body
+      const bodyGrad = ctx.createLinearGradient(0, -hh * 0.55, 0, hh);
+      bodyGrad.addColorStop(0, '#d97706');
+      bodyGrad.addColorStop(0.55, '#b45309');
+      bodyGrad.addColorStop(1, '#78350f');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.96, -hh * 0.55);
+      ctx.lineTo(hw * 0.96, -hh * 0.55);
+      ctx.quadraticCurveTo(hw * 0.82, hh, 0, hh);
+      ctx.quadraticCurveTo(-hw * 0.82, hh, -hw * 0.96, -hh * 0.55);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clip weave pattern inside basket body
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)';
+      ctx.lineWidth = 2;
+      for (let y = -hh * 0.2; y < hh; y += 9) {
+        ctx.beginPath();
+        ctx.moveTo(-hw, y);
+        ctx.lineTo(hw, y);
+        ctx.stroke();
+      }
+      for (let x = -hw + 10; x < hw; x += 14) {
+        ctx.beginPath();
+        ctx.moveTo(x, -hh);
+        ctx.lineTo(x, hh);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Outer border & top braided lip
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.96, -hh * 0.55);
+      ctx.lineTo(hw * 0.96, -hh * 0.55);
+      ctx.quadraticCurveTo(hw * 0.82, hh, 0, hh);
+      ctx.quadraticCurveTo(-hw * 0.82, hh, -hw * 0.96, -hh * 0.55);
+      ctx.stroke();
+
+      // Thick braided rim bar
+      const rimGrad = ctx.createLinearGradient(-hw, 0, hw, 0);
+      rimGrad.addColorStop(0, '#92400e');
+      rimGrad.addColorStop(0.5, '#f59e0b');
+      rimGrad.addColorStop(1, '#92400e');
+      ctx.fillStyle = rimGrad;
+      ctx.beginPath();
+      ctx.roundRect(-hw * 1.03, -hh * 0.72, b.width * 1.03, Math.max(8, hh * 0.32), 8);
+      ctx.fill();
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawEffects() {
+      // Particles
+      state.particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Floating score/life text
+      state.floatingTexts.forEach((ft) => {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '700 18px "Fredoka", "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    function render() {
+      ctx.save();
+      ctx.scale(state.dpr, state.dpr);
+
+      drawBackground();
+      state.items.forEach(drawItem);
+      drawBasket();
+      drawEffects();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP
+    // =========================================================================
+    function gameLoop(now) {
+      const rawDt = (now - state.lastFrameTime) / 1000;
+      state.lastFrameTime = now;
+      const dt = Math.min(0.05, Math.max(0, rawDt || 0));
+
+      if (state.mode === 'playing') {
+        updateGame(dt);
+      } else if (state.mode === 'start' || state.mode === 'gameover') {
+        // Keep celebratory/explosion particles alive briefly after game over
+        if (state.particles.length > 0 || state.floatingTexts.length > 0) {
+          updateEffects(dt);
+        }
+      }
+
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS (Keyboard, Pointer/Touch, Buttons, Resize)
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        state.keys.left = true;
+        state.pointerActive = false;
+        if (state.mode === 'playing') e.preventDefault();
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        state.keys.right = true;
+        state.pointerActive = false;
+        if (state.mode === 'playing') e.preventDefault();
+      } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        if (state.mode === 'playing' || state.mode === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (state.mode === 'start') {
+          e.preventDefault();
+          startNewGame();
+        } else if (state.mode === 'gameover') {
+          e.preventDefault();
+          startNewGame();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        state.keys.left = false;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        state.keys.right = false;
+      }
+    });
+
+    function getCanvasLocalX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      return clientX - rect.left;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'playing') return;
+      sound.ensureContext();
+      const localX = getCanvasLocalX(e.clientX);
+      state.pointerActive = true;
+      state.basket.targetPointerX = localX;
+      // If user clicks directly on basket, preserve relative offset; otherwise center smoothly
+      const dist = Math.abs(localX - state.basket.x);
+      state.pointerOffsetX = dist <= state.basket.width * 0.65 ? localX - state.basket.x : 0;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.pointerActive || state.mode !== 'playing') return;
+      state.basket.targetPointerX = getCanvasLocalX(e.clientX);
+    });
+
+    function stopPointerDrag() {
+      state.pointerActive = false;
+    }
+
+    canvas.addEventListener('pointerup', stopPointerDrag);
+    canvas.addEventListener('pointercancel', stopPointerDrag);
+
+    // Mobile quick arrow buttons
+    function bindHoldButton(btn, keyName) {
+      const press = (e) => {
+        e.preventDefault();
+        sound.ensureContext();
+        state.pointerActive = false;
+        state.keys[keyName] = true;
+      };
+      const release = (e) => {
+        e.preventDefault();
+        state.keys[keyName] = false;
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    }
+
+    bindHoldButton(btnLeftMobile, 'left');
+    bindHoldButton(btnRightMobile, 'right');
+
+    // UI Buttons
+    btnStart.addEventListener('click', startNewGame);
+    btnResume.addEventListener('click', resumeGame);
+    btnRestartPause.addEventListener('click', startNewGame);
+    btnPlayAgain.addEventListener('click', startNewGame);
+    btnPause.addEventListener('click', togglePause);
+
+    btnSound.addEventListener('click', () => {
+      sound.setMuted(!sound.muted);
+      updateSoundButton();
+    });
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      render();
+    });
+
+    // Initialize on load
+    window.addEventListener('load', () => {
+      initClouds();
+      resizeCanvas();
+      updateHUD();
+      updateSoundButton();
+      updatePauseButton();
+      state.lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>
